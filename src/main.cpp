@@ -21,6 +21,7 @@
 #include "common/timer.h"
 #include "mvs/patchmatch_mvs.h"
 #include "mvs/depth_fusion.h"
+#include "mvs/strand_surfels_export.h"
 #include "strand/meanshift.h"
 #include "strand/strand_tracer.h"
 #include "strand/strand_cleaner.h"
@@ -53,10 +54,18 @@ static int RunMvs(const Config& cfg) {
   PatchMatchMvs mvs(cfg, cameras);
   mvs.Run();
 
-  PointCloud fused = depth_fusion::FusePointClouds(mvs.view_results(), cameras, cfg);
+  const bool export_smhc = !cfg.smhc_int_dir.empty() || !cfg.smhc_filtered_dir.empty();
+  std::vector<std::vector<uint8_t>> consistency;
+  PointCloud fused = depth_fusion::FusePointClouds(
+      mvs.view_results(), cameras, cfg, export_smhc ? &consistency : nullptr);
 
   std::string out_path = cfg.output_dir + "/fused.ply";
-  return ply_io::WritePointCloud(out_path, fused) ? 0 : 1;
+  if (!ply_io::WritePointCloud(out_path, fused))
+    return 1;
+  if (export_smhc && !strand_surfels::ExportInputs(
+                         mvs.view_results(), cameras, cfg, consistency, fused.NumPoints()))
+    return 1;
+  return 0;
 }
 
 static int RunMeanshift(const Config& cfg) {

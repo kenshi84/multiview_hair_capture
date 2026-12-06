@@ -57,7 +57,8 @@ static inline bool ProjectToNeighbor(const Vec3f& p_ref, const Mat3x3f& nei_R,
 }
 
 PointCloud FusePointClouds(const std::vector<ViewMvsResult>& view_results,
-                           const CameraArray& cameras, const Config& config) {
+                           const CameraArray& cameras, const Config& config,
+                           std::vector<std::vector<uint8_t>>* consistency) {
   ScopedTimer timer("Depth Fusion (image-space cross-validation)");
 
   float pos_thresh = config.fusion_position_threshold;
@@ -80,6 +81,8 @@ PointCloud FusePointClouds(const std::vector<ViewMvsResult>& view_results,
   PointCloud fused;
   size_t total_valid = 0;
   size_t total_fused = 0;
+  if (consistency)
+    consistency->assign(num_views, {});
 
   for (int vi = 0; vi < num_views; vi++) {
     const ViewMvsResult& ref = view_results[vi];
@@ -88,6 +91,8 @@ PointCloud FusePointClouds(const std::vector<ViewMvsResult>& view_results,
 
     unsigned int w = ref.width;
     unsigned int h = ref.height;
+    if (consistency)
+      (*consistency)[vi].resize(ref.line_map.size(), 0);
 
     int num_nei = static_cast<int>(ref.nei_indices.size());
 
@@ -208,6 +213,8 @@ PointCloud FusePointClouds(const std::vector<ViewMvsResult>& view_results,
 
         if (support >= min_neighbors) {
           view_fused++;
+          if (consistency)
+            (*consistency)[vi][idx] = 1;
 
           // Line3D is already in world coordinates
           fused.AddPoint(ref_p.x, ref_p.y, ref_p.z, ref_v.x, ref_v.y, ref_v.z);

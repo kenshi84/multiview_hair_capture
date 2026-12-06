@@ -17,6 +17,8 @@ struct Config {
   std::string image_dir;
   std::string mask_dir;
   std::string output_dir;
+  std::string smhc_int_dir;
+  std::string smhc_filtered_dir;
   float downsample = 1.0f;
   bool distorted_images = false;
 

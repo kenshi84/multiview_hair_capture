@@ -68,6 +68,7 @@ set(MVS_SOURCES
   src/mvs/image_loader.cpp
   src/mvs/patchmatch_mvs.cpp
   src/mvs/depth_fusion.cpp
+  src/mvs/strand_surfels_export.cpp
   src/mvs/patchmatch/engine.cpp
   src/mvs/patchmatch/hierarchical.cpp
 )

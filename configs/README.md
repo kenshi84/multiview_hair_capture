@@ -10,8 +10,19 @@ All parameters with their defaults. Omitted parameters use the default values sh
 | `image_dir` | (required) | Printf pattern for image paths, e.g., `data/images/%06d.png`. The camera ID (unsigned int) is formatted into the pattern. |
 | `mask_dir` | `""` | Printf pattern for hair mask paths. Same naming convention as `image_dir`. Only used when `use_mask = true`. |
 | `output_dir` | (required) | Directory for all output files (fused.ply, strands, mesh) |
+| `smhc_int_dir` | `""` | Optional Strand-Surfels export directory for `int_map_XXXXXX.npy`. Maps use the original image dimensions on the undistorted image grid. |
+| `smhc_filtered_dir` | `""` | Optional Strand-Surfels export directory for `filtered_positions.npy` and `filtered_directions.npy`. |
 | `downsample` | `1.0` | Image downscale factor applied after loading. `0.5` = half resolution. Intrinsics are scaled accordingly. |
 | `distorted_images` | `false` | If `true`, images are undistorted at load time using distortion coefficients from `cameras.json`. Set to `true` when using raw camera images. |
+
+The `mvs` and `pipeline` commands write these optional NumPy exports in float32.
+Each map stores `(depth, world_dir_x, world_dir_y)` at multi-view-consistent
+pixels and `(-1, image_tangent_angle, confidence)` elsewhere. The angle is in
+radians, with the image y axis pointing down. The two point arrays store
+`(world_x, world_y, world_z, depth)` and `(world_dir_x, world_dir_y, world_dir_z, gray)`
+for the same filtered samples at MVS resolution. Exported positions and
+camera-space depth are in meters, world directions have non-negative z, and
+grayscale is in `[0, 1]`.
 
 ## `[mvs]`
 

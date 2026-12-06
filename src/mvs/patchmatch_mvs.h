@@ -25,6 +25,8 @@ struct ViewMvsResult {
   unsigned int height = 0;       // image height (after downsample)
   std::vector<Line3D> line_map;  // world-space line3D indexed by image pixel (width*height)
   std::vector<int> nei_indices;  // neighbor view indices in CameraArray
+  std::vector<float> orientation;  // Gabor filter angles, retained for SMHC export
+  std::vector<float> variance;     // corresponding angular variances
 };
 
 class PatchMatchMvs {

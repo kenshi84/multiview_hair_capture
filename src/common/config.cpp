@@ -55,6 +55,8 @@ Config Config::LoadFromToml(const std::string& path) {
   str("data", "image_dir", cfg.image_dir);
   str("data", "mask_dir", cfg.mask_dir);
   str("data", "output_dir", cfg.output_dir);
+  str("data", "smhc_int_dir", cfg.smhc_int_dir);
+  str("data", "smhc_filtered_dir", cfg.smhc_filtered_dir);
   f("data", "downsample", cfg.downsample);
   b("data", "distorted_images", cfg.distorted_images);
 

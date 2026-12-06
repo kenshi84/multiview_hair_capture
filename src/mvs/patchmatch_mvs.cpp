@@ -27,6 +27,7 @@
 #include "common/ply_io.h"
 #include "common/point_cloud.h"
 #include "common/types.h"
+#include "mvs/gabor_orientation.h"
 #include "mvs/image_loader.h"
 #include "mvs/patchmatch/hierarchical.h"
 #include "mvs/patchmatch/image_ops.h"
@@ -94,7 +95,8 @@ void PatchMatchMvs::ProcessReferenceView(int ref_index, int gpu_id) {
     // 1. Select neighbor views
     std::vector<int> nei_indices = cameras_.SelectNeighborViews(
         ref_index, config_.min_angle, config_.max_angle, config_.num_neighbor_views);
-    if (nei_indices.empty()) {
+    if (nei_indices.empty() && config_.smhc_int_dir.empty() &&
+        config_.smhc_filtered_dir.empty()) {
       LOG_WARN("No neighbor views found for ref %d, skipping", ref_index);
       return;
     }
@@ -121,6 +123,39 @@ void PatchMatchMvs::ProcessReferenceView(int ref_index, int gpu_id) {
     unsigned int width = ref_img.width;
     unsigned int height = ref_img.height;
     unsigned int npix = width * height;
+
+    if (numnei == 0) {
+      LOG_WARN("No neighbor views found for ref %d, skipping 3D estimates", ref_index);
+      ViewMvsResult result;
+      result.ref_index = ref_index;
+      result.width = width;
+      result.height = height;
+      if (!config_.smhc_int_dir.empty()) {
+        // Strand-Surfels still uses each isolated view's image-space tangents.
+        const size_t bytes = npix * sizeof(float);
+        const GaborParams gabor{config_.gabor_kernel_size, config_.gabor_sigma,
+                               config_.gabor_gamma, config_.gabor_lambda,
+                               config_.gabor_min_contrast, config_.gabor_min_response};
+        CUDA_CHECK(cudaMalloc(&d_refMap, bytes));
+        CUDA_CHECK(cudaMalloc(&d_orient2D, bytes));
+        CUDA_CHECK(cudaMalloc(&d_variance, bytes));
+        CUDA_CHECK(cudaMemcpy(d_refMap, ref_img.data, bytes, cudaMemcpyHostToDevice));
+        ComputeGaborOrientation(d_orient2D, d_variance, d_refMap, width, height,
+                                config_.gabor_num_orientations, gabor, nullptr);
+        result.orientation.resize(npix);
+        result.variance.resize(npix);
+        CUDA_CHECK(cudaMemcpy(result.orientation.data(), d_orient2D, bytes,
+                              cudaMemcpyDeviceToHost));
+        CUDA_CHECK(cudaMemcpy(result.variance.data(), d_variance, bytes,
+                              cudaMemcpyDeviceToHost));
+        cudaFree(d_refMap);
+        cudaFree(d_orient2D);
+        cudaFree(d_variance);
+      }
+      std::lock_guard<std::mutex> lock(results_mutex_);
+      view_results_[ref_index] = std::move(result);
+      return;
+    }
 
     // Build relative neighbor cameras (centered at reference)
     std::vector<GpuCamera> nei_gpu_cams(numnei);
@@ -462,6 +497,14 @@ void PatchMatchMvs::ProcessReferenceView(int ref_index, int gpu_id) {
     result.height = height;
     result.line_map = std::move(h_lines);
     result.nei_indices = nei_indices;
+    if (!config_.smhc_int_dir.empty()) {
+      result.orientation.resize(npix);
+      result.variance.resize(npix);
+      CUDA_CHECK(cudaMemcpy(result.orientation.data(), d_orient2D,
+                            npix * sizeof(float), cudaMemcpyDeviceToHost));
+      CUDA_CHECK(cudaMemcpy(result.variance.data(), d_variance,
+                            npix * sizeof(float), cudaMemcpyDeviceToHost));
+    }
 
     {
       std::lock_guard<std::mutex> lock(results_mutex_);
